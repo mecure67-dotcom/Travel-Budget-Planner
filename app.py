@@ -20,112 +20,140 @@ st.markdown("""
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
 
 :root {
-    --md-primary: #6750A4;
-    --md-on-primary: #FFFFFF;
-    --md-primary-container: #EADDFF;
-    --md-on-primary-container: #21005D;
-    --md-secondary-container: #E8DEF8;
-    --md-surface: #FFFBFE;
-    --md-surface-container: #F3EDF7;
-    --md-outline: #79747E;
-    --md-text: #1D1B20;
-    --md-muted: #625B71;
+    color-scheme: light;
+    --md-primary: #6750A4; --md-on-primary: #FFFFFF;
+    --md-primary-container: #EADDFF; --md-on-primary-container: #21005D;
+    --md-secondary-container: #E8DEF8; --md-surface: #FFFBFE;
+    --md-surface-low: #F7F2FA; --md-surface-container: #F1EBF5;
+    --md-surface-high: #EAE2EF; --md-outline: #79747E;
+    --md-text: #1D1B20; --md-muted: #625B71;
+    --md-shadow: 0 8px 24px rgba(40,25,65,.08);
+    --md-card-border: #D9D0E2; --md-divider: #B9AEC8;
 }
-
-html, body, [class*="css"] {
-    font-family: 'DM Sans', sans-serif;
+html[data-theme="dark"], body[data-theme="dark"], [data-theme="dark"] {
+    color-scheme: dark;
+    --md-primary: #D0BCFF; --md-on-primary: #381E72;
+    --md-primary-container: #4F378B; --md-on-primary-container: #EADDFF;
+    --md-secondary-container: #4A4458; --md-surface: #141218;
+    --md-surface-low: #1D1A22; --md-surface-container: #24212A;
+    --md-surface-high: #302B36; --md-outline: #938D9B;
+    --md-text: #E6E0E9; --md-muted: #CAC3D2;
+    --md-shadow: 0 10px 30px rgba(0,0,0,.28);
+    --md-card-border: #494250; --md-divider: #5A5263;
 }
-.stApp {
-    background: var(--md-surface);
-    color: var(--md-text);
+html, body, [class*="css"] { font-family: 'DM Sans', sans-serif; }
+.stApp, [data-testid="stAppViewContainer"] {
+    background: var(--md-surface) !important; color: var(--md-text) !important;
+    transition: background-color .25s ease, color .25s ease;
 }
+[data-testid="stHeader"] { background: transparent; }
 [data-testid="stSidebar"] {
-    background: #F7F2FA;
-    border-right: 1px solid #E7E0EC;
+    background: var(--md-surface-low) !important;
+    border-right: 1px solid var(--md-card-border);
+    transition: background-color .25s ease;
 }
-[data-testid="stSidebar"] > div {
-    padding-top: 1.4rem;
+[data-testid="stSidebar"] > div { padding-top: 1.4rem; }
+[data-testid="stSidebar"] * { color: var(--md-text); }
+h1, h2, h3 { color: var(--md-text) !important; letter-spacing: -.035em; }
+h1 { font-weight: 800 !important; }
+h2 {
+    font-weight: 800 !important; border-bottom: 2px solid var(--md-divider);
+    padding-bottom: .55rem; margin-top: 1.25rem !important;
 }
-h1, h2, h3 {
-    letter-spacing: -0.035em;
-    color: var(--md-text);
+h3 {
+    font-weight: 750 !important; padding-left: .65rem;
+    border-left: 4px solid var(--md-primary); margin-top: 1rem !important;
 }
-h1 { font-weight: 800; }
-h2, h3 { font-weight: 700; }
+p, [data-testid="stMarkdownContainer"] { color: var(--md-text); }
+small, .stCaption, [data-testid="stCaptionContainer"] { color: var(--md-muted) !important; }
+
+[data-testid="stVerticalBlockBorderWrapper"] {
+    border: 1px solid var(--md-card-border) !important;
+    border-radius: 22px !important; background: var(--md-surface-low) !important;
+    box-shadow: var(--md-shadow); padding: .35rem;
+}
+hr, [data-testid="stDivider"] {
+    border: 0 !important; height: 2px !important;
+    background: var(--md-divider) !important; opacity: .9;
+    margin: 1.35rem 0 !important;
+}
 [data-testid="stMetric"] {
-    background: var(--md-surface-container);
-    border: 1px solid #E7E0EC;
-    border-radius: 22px;
-    padding: 18px 20px;
+    background: var(--md-surface-container) !important;
+    border: 1px solid var(--md-card-border) !important;
+    border-bottom: 4px solid var(--md-primary) !important;
+    border-radius: 22px !important; padding: 19px 20px !important;
+    box-shadow: var(--md-shadow); animation: riseIn .55s ease both;
+    transition: transform .2s ease, box-shadow .2s ease, background-color .25s ease;
 }
-[data-testid="stMetricLabel"] {
-    color: var(--md-muted);
-    font-weight: 600;
+[data-testid="stMetric"]:hover { transform: translateY(-4px); box-shadow: 0 14px 30px rgba(30,20,50,.14); }
+[data-testid="stMetricLabel"] { color: var(--md-muted) !important; font-weight: 700 !important; }
+[data-testid="stMetricValue"] { color: var(--md-text) !important; font-weight: 800 !important; }
+[data-testid="stMetricDelta"] { font-weight: 700 !important; }
+
+.stTextInput input, .stNumberInput input, .stDateInput input, .stTextArea textarea,
+[data-baseweb="input"], [data-baseweb="textarea"] { border-radius: 14px !important; }
+.stTextInput input, .stNumberInput input, .stDateInput input, .stTextArea textarea,
+[data-baseweb="input"] input {
+    background: var(--md-surface-container) !important; color: var(--md-text) !important;
+    border-color: var(--md-card-border) !important;
 }
-[data-testid="stMetricValue"] {
-    color: var(--md-text);
-    font-weight: 800;
+[data-baseweb="select"] > div {
+    background: var(--md-surface-container) !important; color: var(--md-text) !important;
+    border-color: var(--md-card-border) !important;
 }
-div[data-testid="stVerticalBlockBorderWrapper"] {
-    border-radius: 22px;
-}
+[data-testid="stWidgetLabel"] p { color: var(--md-text) !important; font-weight: 650; }
 .stButton > button, .stDownloadButton > button {
-    border-radius: 999px;
-    min-height: 2.8rem;
-    font-weight: 700;
-    border: 1px solid #D0C5E4;
+    border-radius: 999px !important; min-height: 2.85rem; font-weight: 750 !important;
+    border: 1px solid var(--md-card-border) !important;
+    background: var(--md-surface-container); color: var(--md-text);
+    transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
 }
-.stButton > button[kind="primary"] {
-    background: var(--md-primary);
-    color: white;
-    border: 0;
+.stButton > button:hover, .stDownloadButton > button:hover {
+    transform: translateY(-2px); box-shadow: var(--md-shadow);
+    border-color: var(--md-primary) !important;
 }
-.stTextInput input, .stNumberInput input, .stDateInput input,
-.stSelectbox div[data-baseweb="select"], .stTextArea textarea {
-    border-radius: 14px !important;
+.stButton > button[kind="primary"], .stDownloadButton > button[kind="primary"] {
+    background: var(--md-primary) !important; color: var(--md-on-primary) !important; border: 0 !important;
 }
-div[data-testid="stDataFrame"], div[data-testid="stDataEditor"] {
-    border: 1px solid #E7E0EC;
-    border-radius: 16px;
-    overflow: hidden;
+[data-testid="stDataFrame"], [data-testid="stDataEditor"] {
+    border: 1px solid var(--md-card-border) !important; border-radius: 18px !important; overflow: hidden;
 }
-hr {
-    border-color: #E7E0EC;
-}
+[data-testid="stProgress"] > div > div { background: var(--md-primary) !important; border-radius: 999px; }
+[data-testid="stProgress"] > div { background: var(--md-surface-high) !important; border-radius: 999px; }
+
 .hero {
-    background: linear-gradient(120deg, #EADDFF 0%, #F2E7FE 52%, #DDE8FF 100%);
-    border: 1px solid #D8CBEA;
-    border-radius: 28px;
-    padding: 28px 30px;
-    margin: 0.2rem 0 1.2rem 0;
+    background: linear-gradient(125deg, var(--md-primary-container) 0%, var(--md-secondary-container) 55%, var(--md-surface-high) 100%);
+    border: 1px solid var(--md-card-border); border-left: 7px solid var(--md-primary);
+    border-radius: 28px; padding: 30px 32px; margin: .2rem 0 1.45rem 0;
+    box-shadow: var(--md-shadow); animation: fadeSlide .65s cubic-bezier(.2,.8,.2,1) both;
 }
 .hero-kicker {
-    color: #51436F;
-    font-size: 0.78rem;
-    font-weight: 800;
-    letter-spacing: .12em;
-    text-transform: uppercase;
+    color: var(--md-on-primary-container); font-size: .78rem; font-weight: 800;
+    letter-spacing: .14em; text-transform: uppercase;
 }
 .hero-title {
-    color: #24163D;
-    font-size: clamp(1.8rem, 4vw, 2.7rem);
-    font-weight: 800;
-    letter-spacing: -.055em;
-    margin: .35rem 0;
+    color: var(--md-on-primary-container); font-size: clamp(1.9rem,4vw,2.8rem);
+    font-weight: 800; letter-spacing: -.055em; margin: .35rem 0;
 }
-.hero-subtitle {
-    color: #51436F;
-    font-size: 1rem;
+.hero-subtitle { color: var(--md-on-primary-container); font-size: 1rem; font-weight: 600; }
+.section-note { color: var(--md-muted) !important; margin-top: -.35rem; margin-bottom: 1.1rem; font-weight: 500; }
+.small-label { color: var(--md-muted); font-size: .82rem; font-weight: 700; }
+
+@keyframes fadeSlide {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
 }
-.section-note {
-    color: var(--md-muted);
-    margin-top: -0.45rem;
-    margin-bottom: 1rem;
+@keyframes riseIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
 }
-.small-label {
-    color: var(--md-muted);
-    font-size: .82rem;
-    font-weight: 700;
+[data-testid="stMainBlockContainer"] { animation: fadeSlide .45s ease-out both; }
+[data-testid="stAlert"] { border-radius: 18px !important; animation: riseIn .35s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important; scroll-behavior: auto !important;
+    }
 }
 </style>
 """, unsafe_allow_html=True)
@@ -243,6 +271,7 @@ st.markdown(f"""
 # =========================================================
 if page == "Dashboard":
     st.title("Overview")
+    st.caption("YOUR TRIP AT A GLANCE")
     st.markdown('<div class="section-note">A clear snapshot of your trip and spending plan.</div>', unsafe_allow_html=True)
 
     c1, c2, c3, c4 = st.columns(4)
@@ -310,6 +339,7 @@ if page == "Dashboard":
 # =========================================================
 elif page == "Itinerary":
     st.title("Itinerary planner")
+    st.caption("DAY-BY-DAY SCHEDULE")
     st.markdown('<div class="section-note">Build your trip day by day. Add places, time slots, estimated costs, and notes.</div>', unsafe_allow_html=True)
 
     day_options = [f"Day {i}" for i in range(1, days + 1)]
@@ -364,6 +394,7 @@ elif page == "Itinerary":
 # =========================================================
 elif page == "Budget":
     st.title("Budget planner")
+    st.caption("COST BREAKDOWN & ESTIMATES")
     st.markdown('<div class="section-note">Estimate your group expenses. Your totals update automatically.</div>', unsafe_allow_html=True)
 
     st.subheader("Transportation")
@@ -411,6 +442,7 @@ elif page == "Budget":
 # =========================================================
 elif page == "Export":
     st.title("Export your travel plan")
+    st.caption("YOUR TRIP REPORTS")
     st.markdown('<div class="section-note">Download a copy of your budget and daily itinerary.</div>', unsafe_allow_html=True)
 
     expenses, total, budget, remaining, itinerary_cost = calculate_expenses()
