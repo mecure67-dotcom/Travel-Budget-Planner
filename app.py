@@ -1,3 +1,4 @@
+import html
 import streamlit as st
 import pandas as pd
 from datetime import date, timedelta
@@ -9,154 +10,295 @@ st.set_page_config(
     page_title="Travel Planner",
     page_icon="✈️",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="expanded",
 )
 
 # =========================================================
-# MATERIAL 3-INSPIRED THEME
+# STATE: defaults + persistence
+# Widgets that are not drawn on the current page lose their value in Streamlit.
+# Re-assigning every key at the top of each run keeps inputs from the Budget
+# page alive while you look at the Dashboard.
 # =========================================================
-st.markdown("""
+DEFAULTS = {
+    "page": "Dashboard",
+    "destination": "Bali",
+    "start_date": date.today(),
+    "travelers": 2,
+    "duration": 3,
+    "budget": 5000000,
+    "transport": 1500000,
+    "hotel": 350000,
+    "rooms": 1,
+    "food": 100000,
+    "local": 50000,
+    "manual_activities": 200000,
+    "other": 150000,
+    "check_transport": False,
+    "check_hotel": False,
+    "check_itinerary": False,
+    "check_budget": False,
+}
+for _key, _default in DEFAULTS.items():
+    st.session_state[_key] = st.session_state.get(_key, _default)
+
+# =========================================================
+# MATERIAL 3 EXPRESSIVE THEME
+# Colors are CSS variables. The active palette comes from the *actual*
+# Streamlit theme (st.context.theme.type), so dark mode is never out of sync.
+# If the theme cannot be read yet, we fall back to the OS preference.
+# =========================================================
+LIGHT = {
+    "primary": "#6342D6", "on-primary": "#FFFFFF",
+    "primary-container": "#E6DEFF", "on-primary-container": "#1C0B5C",
+    "secondary-container": "#BDEFEF", "on-secondary-container": "#002021",
+    "tertiary-container": "#FFD8E6", "on-tertiary-container": "#3E001F",
+    "error-container": "#FFDAD6", "on-error-container": "#410002",
+    "surface": "#FDF8FF", "surface-low": "#F8F2FB", "surface-container": "#F2ECF6",
+    "surface-high": "#ECE6F0", "surface-highest": "#E6E0EA",
+    "on-surface": "#1D1B20", "on-surface-variant": "#49454F",
+    "outline-variant": "#CAC4D0", "shadow": "rgba(60,40,120,.16)",
+    "c1": "#6342D6", "c2": "#B4276B", "c3": "#00696B",
+    "c4": "#B26A00", "c5": "#2563EB", "c6": "#6B7280",
+}
+DARK = {
+    "primary": "#CBBEFF", "on-primary": "#2F1189",
+    "primary-container": "#4A2BBE", "on-primary-container": "#E6DEFF",
+    "secondary-container": "#004F51", "on-secondary-container": "#BDEFEF",
+    "tertiary-container": "#7D1650", "on-tertiary-container": "#FFD8E6",
+    "error-container": "#93000A", "on-error-container": "#FFDAD6",
+    "surface": "#141218", "surface-low": "#1D1B20", "surface-container": "#211F26",
+    "surface-high": "#2B2930", "surface-highest": "#36343B",
+    "on-surface": "#E6E0E9", "on-surface-variant": "#CAC4D0",
+    "outline-variant": "#49454F", "shadow": "rgba(0,0,0,.45)",
+    "c1": "#CBBEFF", "c2": "#FFB0CF", "c3": "#7FD6D8",
+    "c4": "#FFB95C", "c5": "#A8C8FF", "c6": "#CAC4D0",
+}
+
+def css_vars(palette, scheme):
+    body = "".join(f"--{k}:{v};" for k, v in palette.items())
+    return f"{body}color-scheme:{scheme};"
+
+def detect_theme():
+    try:
+        return st.context.theme.type  # "light" | "dark" (Streamlit >= 1.46)
+    except Exception:
+        return None
+
+_theme = detect_theme()
+if _theme == "dark":
+    ROOT_CSS = f":root{{{css_vars(DARK, 'dark')}}}"
+elif _theme == "light":
+    ROOT_CSS = f":root{{{css_vars(LIGHT, 'light')}}}"
+else:
+    ROOT_CSS = (
+        f":root{{{css_vars(LIGHT, 'light')}}}"
+        f"@media (prefers-color-scheme: dark){{:root{{{css_vars(DARK, 'dark')}}}}}"
+    )
+
+STYLE = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Roboto+Flex:wght@400..900&display=swap');
+/*ROOT*/
 
-:root {
-    color-scheme: light;
-    --md-primary: #6750A4; --md-on-primary: #FFFFFF;
-    --md-primary-container: #EADDFF; --md-on-primary-container: #21005D;
-    --md-secondary-container: #E8DEF8; --md-surface: #FFFBFE;
-    --md-surface-low: #F7F2FA; --md-surface-container: #F1EBF5;
-    --md-surface-high: #EAE2EF; --md-outline: #79747E;
-    --md-text: #1D1B20; --md-muted: #625B71;
-    --md-shadow: 0 8px 24px rgba(40,25,65,.08);
-    --md-card-border: #D9D0E2; --md-divider: #B9AEC8;
+/* ---------- base ---------- */
+html, body, .stApp { background: var(--surface) !important; color: var(--on-surface); }
+.stApp, .stApp p, .stApp label, .stApp li, .stApp input, .stApp textarea, .stApp button,
+.stApp h1, .stApp h2, .stApp h3, .stApp h4,
+[data-testid="stCaptionContainer"], [data-testid="stWidgetLabel"] p {
+    font-family: 'Roboto Flex', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
-html[data-theme="dark"], body[data-theme="dark"], [data-theme="dark"] {
-    color-scheme: dark;
-    --md-primary: #D0BCFF; --md-on-primary: #381E72;
-    --md-primary-container: #4F378B; --md-on-primary-container: #EADDFF;
-    --md-secondary-container: #4A4458; --md-surface: #141218;
-    --md-surface-low: #1D1A22; --md-surface-container: #24212A;
-    --md-surface-high: #302B36; --md-outline: #938D9B;
-    --md-text: #E6E0E9; --md-muted: #CAC3D2;
-    --md-shadow: 0 10px 30px rgba(0,0,0,.28);
-    --md-card-border: #494250; --md-divider: #5A5263;
-}
-html, body, [class*="css"] { font-family: 'DM Sans', sans-serif; }
-.stApp, [data-testid="stAppViewContainer"] {
-    background: var(--md-surface) !important; color: var(--md-text) !important;
-    transition: background-color .25s ease, color .25s ease;
-}
+.stApp p, .stApp label, .stApp li, .stApp h1, .stApp h2, .stApp h3, .stApp h4 { color: var(--on-surface); }
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] * { color: var(--on-surface-variant) !important; }
 [data-testid="stHeader"] { background: transparent; }
+.block-container { max-width: 1240px; padding-top: 2.4rem; padding-bottom: 4rem; }
+h3 { font-weight: 800; letter-spacing: -.02em; }
+
+/* ---------- sidebar ---------- */
 [data-testid="stSidebar"] {
-    background: var(--md-surface-low) !important;
-    border-right: 1px solid var(--md-card-border);
-    transition: background-color .25s ease;
+    background: var(--surface-low);
+    border-right: 0;
+    border-radius: 0 36px 36px 0;
 }
-[data-testid="stSidebar"] > div { padding-top: 1.4rem; }
-[data-testid="stSidebar"] * { color: var(--md-text); }
-h1, h2, h3 { color: var(--md-text) !important; letter-spacing: -.035em; }
-h1 { font-weight: 800 !important; }
-h2 {
-    font-weight: 800 !important; border-bottom: 2px solid var(--md-divider);
-    padding-bottom: .55rem; margin-top: 1.25rem !important;
+[data-testid="stSidebar"] hr { border-color: var(--outline-variant); opacity: .6; }
+.brand { display: flex; align-items: center; gap: 14px; margin: .2rem 0 .4rem; }
+.brand-tile {
+    width: 52px; height: 52px; display: grid; place-items: center; font-size: 1.5rem;
+    background: var(--primary); color: var(--on-primary);
+    border-radius: 18px 18px 18px 6px; transform: rotate(-6deg);
 }
-h3 {
-    font-weight: 750 !important; padding-left: .65rem;
-    border-left: 4px solid var(--md-primary); margin-top: 1rem !important;
-}
-p, [data-testid="stMarkdownContainer"] { color: var(--md-text); }
-small, .stCaption, [data-testid="stCaptionContainer"] { color: var(--md-muted) !important; }
+.brand-name { font-size: 1.35rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; color: var(--on-surface); }
+.brand-tag { font-size: .85rem; color: var(--on-surface-variant); }
+.side-label { font-size: .9rem; font-weight: 700; color: var(--on-surface-variant); margin: .6rem 0 .3rem; }
 
-[data-testid="stVerticalBlockBorderWrapper"] {
-    border: 1px solid var(--md-card-border) !important;
-    border-radius: 22px !important; background: var(--md-surface-low) !important;
-    box-shadow: var(--md-shadow); padding: .35rem;
+/* navigation: sidebar buttons act as drawer items */
+.st-key-nav button {
+    justify-content: flex-start !important;
+    background: transparent !important;
+    color: var(--on-surface-variant) !important;
+    min-height: 3.3rem; padding: 0 1.2rem;
+    box-shadow: none !important;
 }
-hr, [data-testid="stDivider"] {
-    border: 0 !important; height: 2px !important;
-    background: var(--md-divider) !important; opacity: .9;
-    margin: 1.35rem 0 !important;
+.st-key-nav button > div { justify-content: flex-start !important; gap: .6rem; }
+.st-key-nav button:hover { background: var(--surface-high) !important; }
+.st-key-nav button[kind="primary"], .st-key-nav button[data-testid="stBaseButton-primary"] {
+    background: var(--primary-container) !important;
+    color: var(--on-primary-container) !important;
 }
-[data-testid="stMetric"] {
-    background: var(--md-surface-container) !important;
-    border: 1px solid var(--md-card-border) !important;
-    border-bottom: 4px solid var(--md-primary) !important;
-    border-radius: 22px !important; padding: 19px 20px !important;
-    box-shadow: var(--md-shadow); animation: riseIn .55s ease both;
-    transition: transform .2s ease, box-shadow .2s ease, background-color .25s ease;
-}
-[data-testid="stMetric"]:hover { transform: translateY(-4px); box-shadow: 0 14px 30px rgba(30,20,50,.14); }
-[data-testid="stMetricLabel"] { color: var(--md-muted) !important; font-weight: 700 !important; }
-[data-testid="stMetricValue"] { color: var(--md-text) !important; font-weight: 800 !important; }
-[data-testid="stMetricDelta"] { font-weight: 700 !important; }
 
-.stTextInput input, .stNumberInput input, .stDateInput input, .stTextArea textarea,
-[data-baseweb="input"], [data-baseweb="textarea"] { border-radius: 14px !important; }
-.stTextInput input, .stNumberInput input, .stDateInput input, .stTextArea textarea,
-[data-baseweb="input"] input {
-    background: var(--md-surface-container) !important; color: var(--md-text) !important;
-    border-color: var(--md-card-border) !important;
+/* ---------- inputs ---------- */
+div[data-baseweb="input"], div[data-baseweb="select"] > div, div[data-baseweb="textarea"] {
+    background: var(--surface-high) !important;
+    border: 2px solid transparent !important;
+    border-radius: 18px !important;
+    transition: border-color .2s, border-radius .25s cubic-bezier(.34,1.56,.64,1);
 }
-[data-baseweb="select"] > div {
-    background: var(--md-surface-container) !important; color: var(--md-text) !important;
-    border-color: var(--md-card-border) !important;
+div[data-baseweb="base-input"] { background: transparent !important; border: 0 !important; }
+div[data-baseweb="input"]:focus-within, div[data-baseweb="select"] > div:focus-within,
+div[data-baseweb="textarea"]:focus-within { border-color: var(--primary) !important; border-radius: 14px !important; }
+.stApp input, .stApp textarea {
+    color: var(--on-surface) !important; -webkit-text-fill-color: var(--on-surface) !important;
+    background: transparent !important;
 }
-[data-testid="stWidgetLabel"] p { color: var(--md-text) !important; font-weight: 650; }
+.stApp input::placeholder { color: var(--on-surface-variant) !important; -webkit-text-fill-color: var(--on-surface-variant) !important; opacity: .7; }
+[data-testid="stNumberInput"] button { background: transparent !important; color: var(--on-surface-variant) !important; }
+div[data-baseweb="select"] * { color: var(--on-surface); }
+div[data-baseweb="popover"] > div, div[data-baseweb="menu"], div[data-baseweb="calendar"] {
+    background: var(--surface-high) !important; color: var(--on-surface) !important; border-radius: 22px !important;
+}
+div[data-baseweb="popover"] li:hover { background: var(--surface-highest) !important; }
+
+/* ---------- buttons ---------- */
 .stButton > button, .stDownloadButton > button {
-    border-radius: 999px !important; min-height: 2.85rem; font-weight: 750 !important;
-    border: 1px solid var(--md-card-border) !important;
-    background: var(--md-surface-container); color: var(--md-text);
-    transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
+    border-radius: 999px;
+    min-height: 3rem; padding: 0 1.6rem;
+    font-weight: 700; border: 0;
+    background: var(--secondary-container); color: var(--on-secondary-container);
+    transition: transform .3s cubic-bezier(.34,1.56,.64,1), border-radius .3s cubic-bezier(.34,1.56,.64,1), filter .15s;
 }
-.stButton > button:hover, .stDownloadButton > button:hover {
-    transform: translateY(-2px); box-shadow: var(--md-shadow);
-    border-color: var(--md-primary) !important;
+.stButton > button *, .stDownloadButton > button * { color: inherit !important; }
+.stButton > button:hover, .stDownloadButton > button:hover { filter: brightness(.96); transform: translateY(-2px); }
+.stButton > button:active, .stDownloadButton > button:active { border-radius: 16px; transform: scale(.97); }
+.stDownloadButton > button[kind="primary"], .stDownloadButton > button[data-testid="stBaseButton-primary"] {
+    background: var(--primary); color: var(--on-primary);
 }
-.stButton > button[kind="primary"], .stDownloadButton > button[kind="primary"] {
-    background: var(--md-primary) !important; color: var(--md-on-primary) !important; border: 0 !important;
-}
-[data-testid="stDataFrame"], [data-testid="stDataEditor"] {
-    border: 1px solid var(--md-card-border) !important; border-radius: 18px !important; overflow: hidden;
-}
-[data-testid="stProgress"] > div > div { background: var(--md-primary) !important; border-radius: 999px; }
-[data-testid="stProgress"] > div { background: var(--md-surface-high) !important; border-radius: 999px; }
+.stButton > button:focus-visible, .stDownloadButton > button:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
 
+/* day selector (segmented control) */
+[data-testid="stButtonGroup"] button {
+    border-radius: 999px !important; min-height: 2.6rem; font-weight: 700; border: 0 !important;
+    background: var(--surface-high) !important; color: var(--on-surface-variant) !important;
+}
+[data-testid="stButtonGroup"] button * { color: inherit !important; }
+[data-testid="stButtonGroup"] button[data-testid$="Active"], [data-testid="stButtonGroup"] button[aria-checked="true"] {
+    background: var(--primary) !important; color: var(--on-primary) !important;
+}
+
+/* ---------- tables ---------- */
+div[data-testid="stDataFrame"], div[data-testid="stDataEditor"] {
+    border: 2px solid var(--outline-variant); border-radius: 28px; overflow: hidden;
+}
+
+/* ---------- grouped containers (st.container(key="grp_*")) ---------- */
+[class*="st-key-grp"] {
+    background: var(--surface-container); border: 0 !important;
+    border-radius: 32px; padding: 1.4rem 1.6rem 1.2rem; margin-bottom: .6rem;
+}
+[class*="st-key-grp"] h3 { margin-top: 0; }
+[data-testid="stCheckbox"] p { font-weight: 600; }
+
+/* ---------- page header ---------- */
+.page-head { margin: 0 0 1.4rem; }
+.page-title { font-size: clamp(2rem, 4.5vw, 3.2rem); font-weight: 800; letter-spacing: -.045em; line-height: 1.02; color: var(--on-surface); }
+.page-note { color: var(--on-surface-variant); font-size: 1.05rem; margin-top: .45rem; max-width: 60ch; }
+
+/* ---------- hero ---------- */
 .hero {
-    background: linear-gradient(125deg, var(--md-primary-container) 0%, var(--md-secondary-container) 55%, var(--md-surface-high) 100%);
-    border: 1px solid var(--md-card-border); border-left: 7px solid var(--md-primary);
-    border-radius: 28px; padding: 30px 32px; margin: .2rem 0 1.45rem 0;
-    box-shadow: var(--md-shadow); animation: fadeSlide .65s cubic-bezier(.2,.8,.2,1) both;
+    position: relative; overflow: hidden; margin: 0 0 1.6rem; padding: 2.6rem 2.6rem 2.4rem;
+    background: linear-gradient(135deg, var(--primary-container) 0%, var(--tertiary-container) 100%);
+    border-radius: 64px 64px 64px 20px; color: var(--on-primary-container);
 }
-.hero-kicker {
-    color: var(--md-on-primary-container); font-size: .78rem; font-weight: 800;
-    letter-spacing: .14em; text-transform: uppercase;
+.hero-blob {
+    position: absolute; right: -60px; top: -70px; width: 300px; height: 300px;
+    background: var(--primary); opacity: .16;
+    border-radius: 42% 58% 63% 37% / 45% 40% 60% 55%;
+    animation: morph 16s ease-in-out infinite;
 }
+.hero-tile {
+    position: absolute; right: 2.4rem; bottom: 2rem; width: 104px; height: 104px;
+    display: grid; place-items: center; font-size: 2.8rem;
+    background: var(--primary); color: var(--on-primary);
+    border-radius: 36px 36px 36px 10px; transform: rotate(-8deg);
+}
+.hero-sub { font-weight: 600; font-size: 1.05rem; position: relative; }
 .hero-title {
-    color: var(--md-on-primary-container); font-size: clamp(1.9rem,4vw,2.8rem);
-    font-weight: 800; letter-spacing: -.055em; margin: .35rem 0;
+    position: relative; font-size: clamp(2.6rem, 7vw, 5rem); font-weight: 850;
+    letter-spacing: -.055em; line-height: .95; margin: .5rem 0 1.3rem; max-width: 14ch;
+    color: var(--on-primary-container); overflow-wrap: anywhere;
 }
-.hero-subtitle { color: var(--md-on-primary-container); font-size: 1rem; font-weight: 600; }
-.section-note { color: var(--md-muted) !important; margin-top: -.35rem; margin-bottom: 1.1rem; font-weight: 500; }
-.small-label { color: var(--md-muted); font-size: .82rem; font-weight: 700; }
+.chips { position: relative; display: flex; flex-wrap: wrap; gap: .6rem; }
+.chip {
+    background: var(--surface); color: var(--on-surface);
+    padding: .55rem 1.1rem; border-radius: 999px; font-weight: 700; font-size: .95rem;
+}
+@keyframes morph {
+    0%,100% { border-radius: 42% 58% 63% 37% / 45% 40% 60% 55%; transform: rotate(0); }
+    50%     { border-radius: 58% 42% 38% 62% / 55% 60% 40% 45%; transform: rotate(25deg); }
+}
 
-@keyframes fadeSlide {
-    from { opacity: 0; transform: translateY(12px); }
-    to { opacity: 1; transform: translateY(0); }
+/* ---------- stat cards ---------- */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; margin-bottom: 1.6rem; }
+.stat { padding: 1.4rem 1.5rem 1.3rem; }
+.stat:nth-child(odd)  { border-radius: 40px 40px 40px 12px; }
+.stat:nth-child(even) { border-radius: 40px 40px 12px 40px; }
+.stat-label { font-size: .95rem; font-weight: 600; opacity: .85; }
+.stat-value { font-size: clamp(1.5rem, 2.6vw, 2.1rem); font-weight: 850; letter-spacing: -.04em; line-height: 1.1; margin-top: .5rem; overflow-wrap: anywhere; }
+.stat-sub { font-size: .85rem; font-weight: 600; margin-top: .35rem; opacity: .8; }
+.tone-primary   { background: var(--primary-container);   color: var(--on-primary-container); }
+.tone-tertiary  { background: var(--tertiary-container);  color: var(--on-tertiary-container); }
+.tone-secondary { background: var(--secondary-container); color: var(--on-secondary-container); }
+.tone-neutral   { background: var(--surface-high);        color: var(--on-surface); }
+.tone-error     { background: var(--error-container);     color: var(--on-error-container); }
+
+/* ---------- cards ---------- */
+.card { background: var(--surface-container); border-radius: 36px; padding: 1.6rem 1.7rem; margin-bottom: 1rem; }
+.card-title { font-size: 1.25rem; font-weight: 800; letter-spacing: -.02em; margin-bottom: 1rem; color: var(--on-surface); }
+
+/* budget meter */
+.meter-top { display: flex; align-items: baseline; gap: .7rem; flex-wrap: wrap; margin-bottom: .9rem; color: var(--on-surface-variant); font-weight: 600; }
+.meter-pct { font-size: 2.8rem; font-weight: 850; letter-spacing: -.05em; line-height: 1; color: var(--on-surface); }
+.track { height: 22px; background: var(--surface-highest); border-radius: 999px; overflow: hidden; }
+.fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--c1), var(--c2)); animation: grow 1s cubic-bezier(.22,1,.36,1); }
+.fill.bad { background: var(--c2); }
+@keyframes grow { from { width: 0 !important; } }
+
+/* banner */
+.banner { border-radius: 24px; padding: 1rem 1.3rem; font-weight: 600; margin-top: 1rem; }
+
+/* breakdown rows */
+.row { margin-bottom: 1.05rem; }
+.row-top { display: flex; justify-content: space-between; gap: 1rem; font-weight: 700; margin-bottom: .4rem; color: var(--on-surface); }
+.row-top span:last-child { color: var(--on-surface-variant); font-weight: 600; white-space: nowrap; }
+.mini { height: 14px; background: var(--surface-highest); border-radius: 999px; overflow: hidden; }
+.mini > div { height: 100%; border-radius: 999px; min-width: 6px; animation: grow 1s cubic-bezier(.22,1,.36,1); }
+
+/* snapshot */
+.kv { display: flex; justify-content: space-between; gap: 1rem; padding: .75rem 0; border-bottom: 1px solid var(--outline-variant); }
+.kv:last-child { border-bottom: 0; }
+.kv span:first-child { color: var(--on-surface-variant); font-weight: 600; }
+.kv span:last-child { font-weight: 750; text-align: right; color: var(--on-surface); }
+
+.day-title { font-size: clamp(1.4rem, 3vw, 2rem); font-weight: 800; letter-spacing: -.035em; margin: 1.2rem 0 .8rem; color: var(--on-surface); }
+
+@media (max-width: 640px) {
+    .hero { padding: 1.8rem 1.4rem; border-radius: 44px 44px 44px 16px; }
+    .hero-tile { display: none; }
 }
-@keyframes riseIn {
-    from { opacity: 0; transform: translateY(10px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-[data-testid="stMainBlockContainer"] { animation: fadeSlide .45s ease-out both; }
-[data-testid="stAlert"] { border-radius: 18px !important; animation: riseIn .35s ease-out both; }
 @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-        animation-duration: .01ms !important; animation-iteration-count: 1 !important;
-        transition-duration: .01ms !important; scroll-behavior: auto !important;
-    }
+    *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 </style>
-""", unsafe_allow_html=True)
+""".replace("/*ROOT*/", ROOT_CSS)
+st.markdown(STYLE, unsafe_allow_html=True)
 
 # =========================================================
 # HELPERS
@@ -169,6 +311,28 @@ def safe_number(value):
         return float(value) if pd.notna(value) else 0.0
     except (TypeError, ValueError):
         return 0.0
+
+def html_block(markup):
+    """Collapse to one line so Markdown never treats indentation as a code block."""
+    return " ".join(line.strip() for line in markup.splitlines())
+
+def render(markup):
+    st.markdown(html_block(markup), unsafe_allow_html=True)
+
+def page_header(title, note):
+    render(f'<div class="page-head"><div class="page-title">{html.escape(title)}</div>'
+           f'<div class="page-note">{html.escape(note)}</div></div>')
+
+def stat_card(label, value, tone="primary", sub=""):
+    sub_html = f'<div class="stat-sub">{html.escape(sub)}</div>' if sub else ""
+    return (f'<div class="stat tone-{tone}"><div class="stat-label">{html.escape(label)}</div>'
+            f'<div class="stat-value">{html.escape(value)}</div>{sub_html}</div>')
+
+def stat_row(cards):
+    render(f'<div class="stats">{"".join(cards)}</div>')
+
+def banner(tone, text):
+    render(f'<div class="banner tone-{tone}">{text}</div>')
 
 def get_itinerary_records():
     all_records = []
@@ -183,7 +347,7 @@ def get_itinerary_records():
                     "Activity": record.get("activity", ""),
                     "Location": record.get("location", ""),
                     "Estimated Cost (Rp)": safe_number(record.get("cost")),
-                    "Notes": record.get("notes", "")
+                    "Notes": record.get("notes", ""),
                 })
     return all_records
 
@@ -211,36 +375,45 @@ def calculate_expenses():
         "Food & Drinks": food * people * days,
         "Local Transportation": local * people * days,
         "Activities": activity_cost,
-        "Other Expenses": other
+        "Other Expenses": other,
     }
     total = sum(expenses.values())
     budget = safe_number(st.session_state.get("budget", 5000000))
     return expenses, total, budget, budget - total, itinerary_activity_cost
 
 # =========================================================
-# SIDEBAR: TRIP SETTINGS + NAVIGATION
+# SIDEBAR: BRAND, TRIP SETTINGS, NAVIGATION
 # =========================================================
+NAV = [
+    ("Dashboard", ":material/space_dashboard:"),
+    ("Itinerary", ":material/map:"),
+    ("Budget", ":material/payments:"),
+    ("Export", ":material/ios_share:"),
+]
+
 with st.sidebar:
-    st.markdown("## ✈️ Travel Planner")
-    st.caption("Plan better. Travel smarter.")
-    st.divider()
+    render('<div class="brand"><div class="brand-tile">✈️</div><div>'
+           '<div class="brand-name">Travel Planner</div>'
+           '<div class="brand-tag">Plan better. Travel smarter.</div></div></div>')
 
-    st.markdown("#### YOUR TRIP")
-    st.text_input("Destination", value="Bali", key="destination", placeholder="e.g. Yogyakarta")
-    st.date_input("Start date", value=date.today(), key="start_date")
-    st.number_input("Number of travelers", min_value=1, max_value=30, value=2, key="travelers")
-    st.number_input("Duration (days)", min_value=1, max_value=30, value=3, key="duration")
-    st.number_input("Total budget (Rp)", min_value=0, step=100000, value=5000000, key="budget")
+    with st.container(key="nav"):
+        for name, icon in NAV:
+            active = st.session_state.page == name
+            if st.button(name, icon=icon, key=f"nav_{name}",
+                         type="primary" if active else "secondary",
+                         width="stretch"):
+                st.session_state.page = name
+                st.rerun()
 
     st.divider()
-    page = st.radio(
-        "WORKSPACE",
-        ["Dashboard", "Itinerary", "Budget", "Export"],
-        label_visibility="visible"
-    )
-    st.divider()
-    st.caption("Material 3-inspired interface")
-    st.caption("Travel Planner • Personal workspace")
+    render('<div class="side-label">Your trip</div>')
+    st.text_input("Destination", key="destination", placeholder="e.g. Yogyakarta")
+    st.date_input("Start date", key="start_date")
+    st.number_input("Number of travelers", min_value=1, max_value=30, key="travelers")
+    st.number_input("Duration (days)", min_value=1, max_value=30, key="duration")
+    st.number_input("Total budget (Rp)", min_value=0, step=100000, key="budget")
+
+page = st.session_state.page
 
 # =========================================================
 # SHARED CALCULATIONS
@@ -253,100 +426,111 @@ start_date = st.session_state.get("start_date", date.today())
 end_date = start_date + timedelta(days=days - 1)
 percentage = (total / budget * 100) if budget > 0 else 0
 itinerary_records = get_itinerary_records()
-
-# =========================================================
-# HEADER
-# =========================================================
-st.markdown(f"""
-<div class="hero">
-    <div class="hero-kicker">YOUR NEXT ADVENTURE</div>
-    <div class="hero-title">{destination} awaits.</div>
-    <div class="hero-subtitle">{start_date.strftime('%d %b %Y')} – {end_date.strftime('%d %b %Y')} 
-    &nbsp; • &nbsp; {days} days &nbsp; • &nbsp; {people} travelers</div>
-</div>
-""", unsafe_allow_html=True)
+CHART_VARS = [f"var(--c{i})" for i in range(1, 7)]
 
 # =========================================================
 # DASHBOARD
 # =========================================================
 if page == "Dashboard":
-    st.title("Overview")
-    st.caption("YOUR TRIP AT A GLANCE")
-    st.markdown('<div class="section-note">A clear snapshot of your trip and spending plan.</div>', unsafe_allow_html=True)
+    render(f"""
+    <div class="hero">
+        <div class="hero-blob"></div>
+        <div class="hero-tile">✈️</div>
+        <div class="hero-sub">Your next adventure</div>
+        <div class="hero-title">{html.escape(destination)} awaits.</div>
+        <div class="chips">
+            <span class="chip">{start_date.strftime('%d %b %Y')} – {end_date.strftime('%d %b %Y')}</span>
+            <span class="chip">{days} days</span>
+            <span class="chip">{people} travelers</span>
+        </div>
+    </div>
+    """)
 
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Estimated expenses", rupiah(total))
-    c2.metric("Remaining budget", rupiah(remaining), delta=("Within budget" if remaining >= 0 else "Over budget"))
-    c3.metric("Cost per traveler", rupiah(total / people))
-    c4.metric("Itinerary items", str(len(itinerary_records)))
+    stat_row([
+        stat_card("Estimated expenses", rupiah(total), "primary"),
+        stat_card("Remaining budget", rupiah(remaining),
+                  "secondary" if remaining >= 0 else "error",
+                  "Within budget" if remaining >= 0 else "Over budget"),
+        stat_card("Cost per traveler", rupiah(total / people), "tertiary"),
+        stat_card("Itinerary items", str(len(itinerary_records)), "neutral"),
+    ])
 
-    st.write("")
-    left, right = st.columns([1.25, 1])
+    left, right = st.columns([1.25, 1], gap="large")
 
     with left:
-        st.subheader("Budget utilization")
+        # Budget utilization
         if budget > 0:
-            st.progress(min(percentage / 100, 1.0))
-            st.write(f"**{percentage:.1f}%** of your budget is allocated.")
+            width = min(percentage, 100)
+            bad = " bad" if remaining < 0 else ""
             if remaining < 0:
-                st.error(f"You are over budget by {rupiah(abs(remaining))}.")
+                note = ("error", f"You are over budget by <b>{rupiah(abs(remaining))}</b>.")
             elif remaining == 0:
-                st.warning("Your budget is fully allocated.")
+                note = ("tertiary", "Your budget is fully allocated.")
             else:
-                st.success(f"You have {rupiah(remaining)} left.")
+                note = ("secondary", f"You have <b>{rupiah(remaining)}</b> left.")
+            render(f"""
+            <div class="card">
+                <div class="card-title">Budget utilization</div>
+                <div class="meter-top"><span class="meter-pct">{percentage:.0f}%</span><span>of your budget is allocated</span></div>
+                <div class="track"><div class="fill{bad}" style="width:{width:.1f}%"></div></div>
+                <div class="banner tone-{note[0]}">{note[1]}</div>
+            </div>
+            """)
         else:
-            st.info("Set a total budget in the sidebar to see utilization.")
+            render('<div class="card"><div class="card-title">Budget utilization</div>'
+                   '<div class="banner tone-neutral">Set a total budget in the sidebar to see utilization.</div></div>')
 
-        st.subheader("Expense breakdown")
-        chart_df = pd.DataFrame({
-            "Category": list(expenses.keys()),
-            "Amount": list(expenses.values())
-        }).set_index("Category")
-        st.bar_chart(chart_df, use_container_width=True)
+        # Expense breakdown
+        rows = ""
+        for i, (cat, amount) in enumerate(expenses.items()):
+            share = (amount / total * 100) if total > 0 else 0
+            rows += (f'<div class="row"><div class="row-top"><span>{html.escape(cat)}</span>'
+                     f'<span>{rupiah(amount)} · {share:.0f}%</span></div>'
+                     f'<div class="mini"><div style="width:{share:.1f}%;background:{CHART_VARS[i % 6]}"></div></div></div>')
+        render(f'<div class="card"><div class="card-title">Expense breakdown</div>{rows}</div>')
 
     with right:
-        st.subheader("Trip snapshot")
-        st.markdown(f"""
-        **Destination**  
-        {destination}
+        snapshot = [
+            ("Destination", html.escape(destination)),
+            ("Travel dates", f"{start_date.strftime('%d %b %Y')} – {end_date.strftime('%d %b %Y')}"),
+            ("Travelers", f"{people} people"),
+            ("Duration", f"{days} days"),
+        ]
+        kv = "".join(f'<div class="kv"><span>{k}</span><span>{v}</span></div>' for k, v in snapshot)
+        render(f'<div class="card"><div class="card-title">Trip snapshot</div>{kv}</div>')
 
-        **Travel dates**  
-        {start_date.strftime('%d %B %Y')} – {end_date.strftime('%d %B %Y')}
+        with st.container(key="grp_checklist"):
+            st.markdown("### Planning checklist")
+            st.checkbox("Confirm transportation", key="check_transport")
+            st.checkbox("Book accommodation", key="check_hotel")
+            st.checkbox("Prepare daily itinerary", key="check_itinerary")
+            st.checkbox("Review travel budget", key="check_budget")
 
-        **Travelers**  
-        {people} people
-
-        **Duration**  
-        {days} days
-        """)
-        st.divider()
-        st.subheader("Planning checklist")
-        st.checkbox("Confirm transportation", key="check_transport")
-        st.checkbox("Book accommodation", key="check_hotel")
-        st.checkbox("Prepare daily itinerary", key="check_itinerary")
-        st.checkbox("Review travel budget", key="check_budget")
-
-    st.divider()
-    st.subheader("Upcoming itinerary")
+    st.write("")
+    st.markdown("### Upcoming itinerary")
     if itinerary_records:
-        upcoming = pd.DataFrame(itinerary_records)
-        st.dataframe(upcoming.head(5), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(itinerary_records).head(5), width="stretch", hide_index=True)
     else:
-        st.info("Your itinerary is empty. Open the Itinerary page to start planning each day.")
+        banner("neutral", "Your itinerary is empty. Open the Itinerary page to start planning each day.")
 
 # =========================================================
 # ITINERARY PLANNER
 # =========================================================
 elif page == "Itinerary":
-    st.title("Itinerary planner")
-    st.caption("DAY-BY-DAY SCHEDULE")
-    st.markdown('<div class="section-note">Build your trip day by day. Add places, time slots, estimated costs, and notes.</div>', unsafe_allow_html=True)
+    page_header("Itinerary planner", "Build your trip day by day. Add places, time slots, estimated costs, and notes.")
 
     day_options = [f"Day {i}" for i in range(1, days + 1)]
-    selected_day = st.selectbox("Choose a day", day_options)
+    if hasattr(st, "segmented_control"):
+        selected_day = st.segmented_control(
+            "Choose a day", day_options, default=day_options[0],
+            key="day_picker", label_visibility="collapsed",
+        ) or day_options[0]
+    else:
+        selected_day = st.selectbox("Choose a day", day_options)
+
     day_number = int(selected_day.split(" ")[1])
     current_date = start_date + timedelta(days=day_number - 1)
-    st.markdown(f"### {current_date.strftime('%A, %d %B %Y')}")
+    render(f'<div class="day-title">{current_date.strftime("%A, %d %B %Y")}</div>')
 
     state_key = f"itinerary_day_{day_number}"
     if state_key not in st.session_state:
@@ -363,7 +547,7 @@ elif page == "Itinerary":
 
     edited_day = st.data_editor(
         day_df,
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
         num_rows="dynamic",
         key=f"editor_day_{day_number}",
@@ -372,83 +556,85 @@ elif page == "Itinerary":
             "activity": st.column_config.TextColumn("Activity", width="large"),
             "location": st.column_config.TextColumn("Location", width="medium"),
             "cost": st.column_config.NumberColumn("Estimated cost (Rp)", min_value=0, step=10000, format="%.0f"),
-            "notes": st.column_config.TextColumn("Notes", width="large")
-        }
+            "notes": st.column_config.TextColumn("Notes", width="large"),
+        },
     )
     st.session_state[state_key] = edited_day.to_dict("records")
 
     day_total = sum(safe_number(item.get("cost")) for item in st.session_state[state_key])
-    st.caption(f"Estimated cost for {selected_day}: **{rupiah(day_total)}**")
-
-    st.info("Tip: Add one row for each stop or activity. Itinerary costs are automatically included in the Activities category in your budget. When itinerary costs are entered, they replace the manual activity estimate.")
-
     all_rows = get_itinerary_records()
-    if all_rows:
-        all_total = sum(row["Estimated Cost (Rp)"] for row in all_rows)
-        st.metric("Total planned itinerary costs", rupiah(all_total))
-    else:
-        st.caption("No itinerary cost estimates entered yet.")
+    all_total = sum(row["Estimated Cost (Rp)"] for row in all_rows)
+
+    st.write("")
+    stat_row([
+        stat_card(f"Estimated cost for {selected_day}", rupiah(day_total), "tertiary"),
+        stat_card("Total planned itinerary costs", rupiah(all_total), "primary",
+                  "" if all_rows else "No cost estimates entered yet"),
+    ])
+    banner("neutral", "<b>Tip:</b> add one row for each stop or activity. Itinerary costs are included in the "
+                      "Activities category of your budget and replace the manual activity estimate.")
 
 # =========================================================
 # BUDGET PLANNER
 # =========================================================
 elif page == "Budget":
-    st.title("Budget planner")
-    st.caption("COST BREAKDOWN & ESTIMATES")
-    st.markdown('<div class="section-note">Estimate your group expenses. Your totals update automatically.</div>', unsafe_allow_html=True)
+    page_header("Budget planner", "Estimate your group expenses. Your totals update automatically.")
 
-    st.subheader("Transportation")
-    st.number_input("Round-trip transportation (total group, Rp)", min_value=0, value=1500000, step=50000, key="transport")
+    with st.container(key="grp_transport"):
+        st.markdown("### Transportation")
+        st.number_input("Round-trip transportation (total group, Rp)", min_value=0, step=50000, key="transport")
 
-    st.subheader("Accommodation")
-    col1, col2 = st.columns(2)
-    with col1:
-        st.number_input("Hotel cost per room per night (Rp)", min_value=0, value=350000, step=50000, key="hotel")
-    with col2:
-        st.number_input("Number of rooms", min_value=1, max_value=20, value=1, step=1, key="rooms")
+    with st.container(key="grp_stay"):
+        st.markdown("### Accommodation")
+        col1, col2 = st.columns(2)
+        with col1:
+            st.number_input("Hotel cost per room per night (Rp)", min_value=0, step=50000, key="hotel")
+        with col2:
+            st.number_input("Number of rooms", min_value=1, max_value=20, step=1, key="rooms")
 
-    st.subheader("Daily expenses")
-    col1, col2 = st.columns(2)
-    with col1:
-        st.number_input("Food per person per day (Rp)", min_value=0, value=100000, step=10000, key="food")
-    with col2:
-        st.number_input("Local transport per person per day (Rp)", min_value=0, value=50000, step=10000, key="local")
+    with st.container(key="grp_daily"):
+        st.markdown("### Daily expenses")
+        col1, col2 = st.columns(2)
+        with col1:
+            st.number_input("Food per person per day (Rp)", min_value=0, step=10000, key="food")
+        with col2:
+            st.number_input("Local transport per person per day (Rp)", min_value=0, step=10000, key="local")
 
-    st.subheader("Activities & other expenses")
-    col1, col2 = st.columns(2)
-    with col1:
-        st.number_input("Manual activity estimate per person (Rp)", min_value=0, value=200000, step=10000, key="manual_activities")
-        if itinerary_cost > 0:
-            st.caption("Your itinerary costs are currently being used instead of this manual estimate.")
-    with col2:
-        st.number_input("Other expenses (total group, Rp)", min_value=0, value=150000, step=10000, key="other")
+    with st.container(key="grp_other"):
+        st.markdown("### Activities & other expenses")
+        col1, col2 = st.columns(2)
+        with col1:
+            st.number_input("Manual activity estimate per person (Rp)", min_value=0, step=10000, key="manual_activities")
+            if itinerary_cost > 0:
+                st.caption("Your itinerary costs are currently being used instead of this manual estimate.")
+        with col2:
+            st.number_input("Other expenses (total group, Rp)", min_value=0, step=10000, key="other")
 
-    st.divider()
+    st.write("")
     expenses, total, budget, remaining, itinerary_cost = calculate_expenses()
-    st.subheader("Your estimate")
-    m1, m2, m3 = st.columns(3)
-    m1.metric("Total expenses", rupiah(total))
-    m2.metric("Remaining", rupiah(remaining))
-    m3.metric("Per traveler", rupiah(total / people))
+    st.markdown("### Your estimate")
+    stat_row([
+        stat_card("Total expenses", rupiah(total), "primary"),
+        stat_card("Remaining", rupiah(remaining), "secondary" if remaining >= 0 else "error"),
+        stat_card("Per traveler", rupiah(total / people), "tertiary"),
+    ])
 
     breakdown = pd.DataFrame({
         "Category": list(expenses.keys()),
-        "Estimated cost": [rupiah(value) for value in expenses.values()]
+        "Estimated cost": [rupiah(value) for value in expenses.values()],
     })
-    st.dataframe(breakdown, use_container_width=True, hide_index=True)
+    st.dataframe(breakdown, width="stretch", hide_index=True)
 
 # =========================================================
 # EXPORT
 # =========================================================
 elif page == "Export":
-    st.title("Export your travel plan")
-    st.caption("YOUR TRIP REPORTS")
-    st.markdown('<div class="section-note">Download a copy of your budget and daily itinerary.</div>', unsafe_allow_html=True)
+    page_header("Export your travel plan", "Download a copy of your budget and daily itinerary.")
 
     expenses, total, budget, remaining, itinerary_cost = calculate_expenses()
     summary = pd.DataFrame({
         "Category": list(expenses.keys()),
-        "Amount (Rp)": list(expenses.values())
+        "Amount (Rp)": list(expenses.values()),
     })
     summary.loc[len(summary)] = ["TOTAL ESTIMATED EXPENSES", total]
     summary.loc[len(summary)] = ["TOTAL BUDGET", budget]
@@ -459,43 +645,46 @@ elif page == "Export":
         "Start date": start_date.isoformat(),
         "End date": end_date.isoformat(),
         "Travelers": people,
-        "Duration (days)": days
+        "Duration (days)": days,
     }])
 
-    st.subheader("Budget report")
-    st.dataframe(summary, use_container_width=True, hide_index=True)
+    st.markdown("### Budget report")
+    st.dataframe(summary, width="stretch", hide_index=True)
     st.download_button(
         "Download budget report (CSV)",
         data=summary.to_csv(index=False).encode("utf-8-sig"),
         file_name="travel_budget_report.csv",
         mime="text/csv",
-        type="primary"
+        type="primary",
+        icon=":material/download:",
     )
 
-    st.subheader("Itinerary")
+    st.markdown("### Itinerary")
     if itinerary_records:
         itinerary_df = pd.DataFrame(itinerary_records)
-        st.dataframe(itinerary_df, use_container_width=True, hide_index=True)
+        st.dataframe(itinerary_df, width="stretch", hide_index=True)
         st.download_button(
             "Download itinerary (CSV)",
             data=itinerary_df.to_csv(index=False).encode("utf-8-sig"),
             file_name="travel_itinerary.csv",
-            mime="text/csv"
+            mime="text/csv",
+            icon=":material/download:",
         )
     else:
-        st.info("Add itinerary items before exporting the itinerary.")
+        banner("neutral", "Add itinerary items before exporting the itinerary.")
 
+    st.write("")
     st.download_button(
         "Download trip details (CSV)",
         data=trip_details.to_csv(index=False).encode("utf-8-sig"),
         file_name="trip_details.csv",
-        mime="text/csv"
+        mime="text/csv",
+        icon=":material/download:",
     )
-
     st.caption("CSV files can be opened in Excel, Google Sheets, or other spreadsheet applications.")
 
 # =========================================================
 # FOOTER
 # =========================================================
-st.divider()
+st.write("")
 st.caption("Travel Planner • Plan your journey with clarity.")
